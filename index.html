@@ -93,7 +93,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:14px}
 .copy{min-height:36px;padding:0 10px;font-size:14px;margin-top:6px}</style>
 <section class="band" style="padding-top:0">
   <div class="panel"><h2>Your QR links</h2>
-    <p class="mute small" style="margin-top:-4px">Print the QR code for a link, not the website address. Each scan is logged, then sent to the destination. Long-press a QR code to save it.</p>
+    <p class="mute small" style="margin-top:-4px">Print these QR codes, not the plain page address. Each one opens the page directly, and the tracking snippet on the site logs the scan. If tracking ever stops, the QR code still opens the page.</p>
     <div class="scroll"><table class="stack" id="links"><thead><tr><th>Link</th><th class="num">Scans</th><th class="num">People</th><th>Last scan</th><th>QR code</th></tr></thead><tbody></tbody></table></div>
   </div>
 </section>
@@ -114,6 +114,11 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:14px}
       <label class="full">Label<input id="f-label" placeholder="Win a Free Septic Inspection, flyer"></label>
       <div class="full"><button class="pri" type="submit">Create link</button> <span id="f-msg" class="small"></span></div>
     </form>
+    <details style="margin-top:22px"><summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center">Tracking snippet for the client's website</summary>
+      <p class="small mute">Paste once into the site's footer (WPCode, or your theme's footer scripts). It logs a scan whenever someone arrives from one of these QR codes. One snippet covers every link on that site.</p>
+      <pre id="snippet" style="background:var(--soft);padding:12px;border-radius:8px;font-size:13px;white-space:pre-wrap"></pre>
+      <button class="copy" type="button" id="copy-snippet">Copy snippet</button>
+    </details>
   </div>
 </section>
 
@@ -144,6 +149,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:14px}
 <script>{
 const PROJECT='qxmxlwaarqxposertkui', BASE='https://'+PROJECT+'.supabase.co/functions/v1/go/';
 const $=id=>document.getElementById(id);
+const printUrl=l=>{try{const u=new URL(l.destination);const q=u.searchParams;if(!q.has('utm_source'))q.set('utm_source','qr');if(!q.has('utm_medium'))q.set('utm_medium','print');if(!q.has('utm_campaign'))q.set('utm_campaign',l.slug);q.set('qr',l.slug);return u.toString();}catch(_){return l.destination;}};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let days=30, sel='', data=null, timer=null;
 
@@ -221,8 +227,8 @@ function render(){
   const nowAll=(data.scans||[]).filter(s=>new Date(s.scanned_at)>=cut);
   $('links').tBodies[0].innerHTML=links.length?links.map(l=>{
     const ls=nowAll.filter(s=>s.slug===l.slug), last=(data.scans||[]).find(s=>s.slug===l.slug);
-    let qrSvg='';try{const q=qrcode(0,'H');q.addData(BASE+l.slug);q.make();qrSvg=q.createSvgTag({cellSize:4,margin:2,scalable:true});}catch(_){}
-    return `<tr><td><b>${esc(l.label||l.slug)}</b><div class="small mute">${esc(l.client||'')}</div><code>${esc(BASE+l.slug)}</code><div><button class="copy" data-copy="${esc(BASE+l.slug)}">Copy QR link</button> <button class="copy" data-png="${esc(l.slug)}">Download PNG</button></div><div class="small mute" style="margin-top:6px">Goes to: <code>${esc(l.destination)}</code></div></td>
+    let qrSvg='';try{const q=qrcode(0,'H');q.addData(printUrl(l));q.make();qrSvg=q.createSvgTag({cellSize:4,margin:2,scalable:true});}catch(_){}
+    return `<tr><td><b>${esc(l.label||l.slug)}</b><div class="small mute">${esc(l.client||'')}</div><code>${esc(printUrl(l))}</code><div><button class="copy" data-copy="${esc(printUrl(l))}">Copy QR link</button> <button class="copy" data-png="${esc(l.slug)}">Download PNG</button></div></td>
       <td class="num">${ls.length}</td><td class="num">${uniq(ls)}</td><td>${last?esc(new Date(last.scanned_at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})):'<span class="mute">never</span>'}</td><td><div class="qr" aria-label="QR code for ${esc(l.slug)}">${qrSvg}</div></td></tr>`;
   }).join(''):'<tr><td colspan="5" class="mute">No links yet. Add one below.</td></tr>';
 
@@ -299,7 +305,8 @@ $('link').addEventListener('change',()=>{if(data)render();});
 $('refresh').addEventListener('click',load);
 
 function qrBlob(slug){return new Promise((res,rej)=>{try{
-  const q=qrcode(0,'H');q.addData(BASE+slug);q.make();
+  const l=(data?.links||[]).find(x=>x.slug===slug);if(!l)throw new Error('Unknown link');
+  const q=qrcode(0,'H');q.addData(printUrl(l));q.make();
   const n=q.getModuleCount(),m=4,sc=Math.floor(2400/(n+m*2)),W=sc*(n+m*2);
   const c=document.createElement('canvas');c.width=c.height=W;const x=c.getContext('2d');
   x.fillStyle='#fff';x.fillRect(0,0,W,W);x.fillStyle='#000';
@@ -309,6 +316,17 @@ function qrBlob(slug){return new Promise((res,rej)=>{try{
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-png]');if(!b)return;const t=b.textContent;
   try{const blob=await qrBlob(b.dataset.png);const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=b.dataset.png+'-qr-code.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);b.textContent='Downloaded';}
   catch(_){b.textContent='Could not save';}setTimeout(()=>b.textContent=t,2200);});
+const LT='<';$('snippet').textContent=LT+`!-- ZDMINC QR tracker -->
+`+LT+`script>
+(function(){try{var s=new URLSearchParams(location.search).get('qr');
+if(!s||!/^[a-z0-9-]{2,60}$/.test(s))return;
+try{if(sessionStorage.getItem('qr_'+s))return;sessionStorage.setItem('qr_'+s,'1')}catch(e){}
+var u='https://${PROJECT}.supabase.co/functions/v1/hit',b=JSON.stringify({slug:s,ref:document.referrer||null});
+if(navigator.sendBeacon)navigator.sendBeacon(u,new Blob([b],{type:'text/plain'}));
+else fetch(u,{method:'POST',body:b,keepalive:true,mode:'no-cors'});
+}catch(e){}})();
+`+LT+`/script>`;
+$('copy-snippet').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText($('snippet').textContent);b.textContent='Copied';}catch(_){b.textContent='Select the text above to copy';}setTimeout(()=>b.textContent='Copy snippet',1800);});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied';}catch(_){b.textContent='Select the link above to copy';}setTimeout(()=>b.textContent='Copy QR link',1800);});
 
 $('add').addEventListener('submit',async e=>{
