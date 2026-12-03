@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Septic Solutions QR Tracker</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Septic QR Tracker"><meta name="theme-color" content="#c8371e"><meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23c8371e%22/%3E%3Cpath d=%22M14 14h14v14H14zM36 14h14v14H36zM14 36h14v14H14zM38 38h5v5h-5zM45 45h5v5h-5zM38 45h3v5h-3z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, a working ledger for a small agency
+   IDEA: a planning-office tally sheet, ruled tables and one bold bar chart
+   PICTURE: daily scans as brick bars on stone, totals above
+   COLOUR and TYPE: stone ground, black ink, brick accent, white panels; Schibsted Grotesk
+   LAYOUT: controls, KPI strip, chart, ruled breakdown tables, links ledger, add-link form */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#5d5853,#a39d95);--panel:light-dark(#fff,#211e1b);--rule:light-dark(#cfcac2,#3a3531);--brick:light-dark(#c8371e,#ef6a4f);--soft:light-dark(#f3f1ed,#2a2622)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1,h2{font-weight:800;line-height:1.05;text-wrap:balance;margin:0}h2{font-size:22px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:clamp(14px,2.4vw,24px)}
+.mute{color:var(--mute)}.small{font-size:13px}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);padding:0 14px}
+button{cursor:pointer;font-weight:700}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.pri{background:var(--brick);border-color:var(--brick);color:#fff}
+table{width:100%;border-collapse:collapse}th,td{padding:9px 8px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:500}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(28px,4.5vw,46px)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.status{margin-top:10px}
+.msg{margin-top:16px;border-left:4px solid var(--brick)}
+</style>
+<style>.login{min-height:80vh;display:grid;place-items:center;padding:24px}.login form{display:grid;gap:12px;width:min(420px,100%)}.login h1{font-size:clamp(30px,6vw,44px)}</style>
+<section class="login" id="login" hidden><form class="panel" id="l-form">
+  <p class="mute small" style="margin:0">Septic Solutions QR Tracker</p><h1>Sign in to your scans</h1>
+  <label for="l-key" class="small">Access key</label><input id="l-key" type="password" autocomplete="current-password" required>
+  <button class="pri" type="submit">Open dashboard</button><p id="l-err" class="small" style="color:var(--brick);margin:0"></p>
+  <p class="small mute" style="margin:0">The key stays on this device. To add the app to your home screen, use your browser's Share or menu button and choose Add to Home Screen.</p>
+  <p class="small mute" style="margin:0;text-align:center">Created by <b style="color:var(--ink)">ZDMINC</b></p>
+</form></section>
+<main id="app" hidden>
+<header class="band">
+  <div class="top">
+    <div><p class="mute small" style="margin:0 0 6px">Septic Solutions QR Tracker</p><h1 id="headline">QR scans</h1></div>
+    <div class="ctl">
+      <select id="link" aria-label="Which QR link"><option value="">All links</option></select>
+      <div class="seg" role="group" aria-label="Date range"><button data-d="7">7d</button><button data-d="30" aria-pressed="true">30d</button><button data-d="90">90d</button><button data-d="180">6m</button><button data-d="365">1y</button><button data-d="730">All</button></div>
+      <button id="refresh">Refresh</button><button id="logout" title="Sign out">Sign out</button>
+    </div>
+  </div>
+<style>.tabs{display:flex;gap:4px;margin-top:18px;border-bottom:2px solid var(--rule)}.tabs a{padding:10px 16px;min-height:44px;display:inline-flex;align-items:center;font-weight:700;color:var(--mute);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-2px}.tabs a[aria-current=page]{color:var(--ink);border-color:var(--brick)}</style>
+  <nav class="tabs" aria-label="Sections"><a href="#scans" data-view="scans">QR scans</a><a href="#ga" data-view="ga">Google Analytics</a></nav>
+<style>.hint{display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--soft);font-size:14px}.hint b{color:var(--brick)}</style>
+  <p class="hint" id="hint" role="status"></p>
+  <p class="status mute small" id="status">Connecting to Supabase…</p>
+  <div id="msg"></div>
+</header>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi b{display:block;font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px}.up{color:light-dark(#1d7a3d,#6fd08f)}.down{color:var(--brick)}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div id="view-scans">
+<section class="band" style="padding-top:0">
+  <div class="kpis" id="kpis"></div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="panel"><h2>Scans per day</h2><div class="fig" id="fig"><svg id="chart" data-t="Scans" role="img" aria-label="Scans per day"></svg></div></div>
+</section>
+
+<style>.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:900px){.grid3{grid-template-columns:minmax(0,1fr)}}
+.bar{height:6px;background:var(--soft);border-radius:3px;margin-top:4px}.bar i{display:block;height:100%;background:var(--brick);border-radius:3px}</style>
+<section class="band" style="padding-top:0">
+  <div class="grid3">
+    <div class="panel"><h2>Device</h2><div id="t-device"></div></div>
+    <div class="panel"><h2>Phone and browser</h2><div id="t-os"></div></div>
+    <div class="panel"><h2>Location</h2><div id="t-loc"></div></div>
+  </div>
+</section>
+
+<style>.qr{width:110px;height:110px;background:#fff;border-radius:6px;padding:4px}.qr svg{width:100%;height:100%;display:block}
+.copy{min-height:36px;padding:0 10px;font-size:14px;margin-top:6px}</style>
+<section class="band" style="padding-top:0">
+  <div class="panel"><h2>Your QR links</h2>
+    <p class="mute small" style="margin-top:-4px">Print the QR code for a link, not the website address. Each scan is logged, then sent to the destination. Long-press a QR code to save it.</p>
+    <div class="scroll"><table class="stack" id="links"><thead><tr><th>Link</th><th class="num">Scans</th><th class="num">People</th><th>Last scan</th><th>QR code</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="panel"><h2>Latest scans</h2>
+    <div class="scroll"><table class="stack" id="recent"><thead><tr><th>When</th><th>Link</th><th>Device</th><th>Browser</th><th>Location</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<style>.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:820px}.form label{display:grid;gap:4px;font-size:14px;font-weight:500}.form .full{grid-column:1/-1}@media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}}</style>
+<section class="band" style="padding-top:0;padding-bottom:64px">
+  <div class="panel"><h2>Add a QR link</h2>
+    <form class="form" id="add">
+      <label>Short name<input id="f-slug" placeholder="septic-flyer" required pattern="[a-z0-9\-]{2,60}" autocomplete="off"></label>
+      <label>Client<input id="f-client" placeholder="Septic Solutions Caribbean"></label>
+      <label class="full">Destination (include UTM tags)<input id="f-dest" type="url" placeholder="https://…?utm_source=qr&amp;utm_medium=flyer" required></label>
+      <label class="full">Label<input id="f-label" placeholder="Win a Free Septic Inspection, flyer"></label>
+      <div class="full"><button class="pri" type="submit">Create link</button> <span id="f-msg" class="small"></span></div>
+    </form>
+  </div>
+</section>
+
+</div>
+<div id="view-ga" hidden>
+<style>.funnel{display:grid;gap:10px;margin:6px 0 4px}.funnel .row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4em;gap:10px;align-items:center}.funnel .track{height:28px;background:var(--soft);border-radius:6px;overflow:hidden}.funnel .track i{display:block;height:100%;background:var(--brick);border-radius:6px}.funnel .row:nth-child(2) i{opacity:.75}.funnel .row:nth-child(3) i{opacity:.5}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:800px){.grid2{grid-template-columns:minmax(0,1fr)}}.gahead{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.warn{border-left:4px solid var(--brick);margin-bottom:12px}</style>
+<section class="band" style="padding-top:0">
+  <div class="gahead"><p class="small mute" id="ga-status" style="margin:0">Google Analytics, synced every hour.</p><span id="ga-sync-wrap"><button id="ga-sync" type="button">Sync GA now</button></span></div>
+</section>
+<div id="ga-body">
+<section class="band" style="padding-top:0"><div id="ga-warn"></div><div class="kpis" id="ga-kpis"></div></section>
+<section class="band" style="padding-top:0"><div class="panel"><h2>Visits per day</h2><div class="fig" id="ga-fig"><svg id="ga-chart" data-t="Visits" role="img" aria-label="Landing page visits per day"></svg></div></div></section>
+<section class="band" style="padding-top:0"><div class="panel"><h2>From QR scan to entry</h2><div class="funnel" id="ga-funnel"></div></div></section>
+<section class="band" style="padding-top:0;padding-bottom:64px">
+  <div class="grid2">
+    <div class="panel"><h2>Where visitors came from</h2><div class="scroll"><table id="ga-src"><thead><tr><th>Source / medium</th><th class="num">Visits</th><th class="num">People</th><th class="num">Entries</th></tr></thead><tbody></tbody></table></div></div>
+    <div class="panel"><h2>Actions on the page</h2><div class="scroll"><table id="ga-ev"><thead><tr><th>Event</th><th class="num">Count</th></tr></thead><tbody></tbody></table></div></div>
+  </div>
+</section>
+</div>
+<div class="band" id="ga-empty" hidden><div class="panel"><p style="margin:0">No Google Analytics data for this period yet.</p></div></div>
+</div>
+<footer class="band" style="padding-top:0;padding-bottom:40px;text-align:center"><p class="small mute" style="margin:0">Created by <b style="color:var(--ink)">ZDMINC</b></p></footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>{
+const PROJECT='qxmxlwaarqxposertkui', BASE='https://'+PROJECT+'.supabase.co/functions/v1/go/';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let days=30, sel='', data=null, timer=null;
+
+const API='https://'+PROJECT+'.supabase.co/functions/v1/qr-admin', SYNC='https://'+PROJECT+'.supabase.co/functions/v1/ga-sync';
+function getKey(){try{return localStorage.getItem('qrKey')||'';}catch(_){return '';}}
+function setKey(k){try{k?localStorage.setItem('qrKey',k):localStorage.removeItem('qrKey');}catch(_){}}
+async function api(method,body){
+  const r=await fetch(API+(method==='GET'?'?days='+(days*2):''),{method,headers:{'x-dashboard-key':getKey(),'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){setKey('');showLogin('That access key did not work.');throw new Error('auth');}
+  if(!r.ok)throw new Error(j.error||('Error '+r.status));return j;
+}
+function showMsg(html){$('msg').innerHTML=html?'<div class="panel msg">'+html+'</div>':'';}
+function showLogin(err){$('login').hidden=false;$('app').hidden=true;$('l-err').textContent=err||'';}
+async function load(){
+  if(!getKey())return showLogin();
+  $('login').hidden=true;$('app').hidden=false;
+  $('status').textContent='Loading…';
+  try{
+    const d=await api('GET');
+    d.scans=(d.scans||[]).map(s=>({...s,v:s.visitor_hash}));
+    data=d;showMsg('');render();
+    $('status').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' · refreshes every minute';
+  }catch(e){
+    if(e.message==='auth')return;
+    $('status').textContent='Could not load data.';
+    showMsg('<b>The tracker did not answer.</b> <span class="mute">'+esc(e.message)+'</span><br><span class="small mute">If the Supabase project was paused for inactivity, restore it in Supabase, then press Refresh.</span>');
+  }
+}
+const dayKey=d=>new Date(d).toLocaleDateString('en-CA');
+function tally(list,fn){const m=new Map();for(const s of list){const k=fn(s)||'Unknown';m.set(k,(m.get(k)||0)+1);}return[...m].sort((a,b)=>b[1]-a[1]);}
+function table(pairs,total){
+  if(!pairs.length)return'<p class="mute small">No scans yet.</p>';
+  return '<table><tbody>'+pairs.slice(0,8).map(([k,n])=>`<tr><td>${esc(k)}<div class="bar"><i style="width:${(n/total*100).toFixed(1)}%"></i></div></td><td class="num">${n}</td><td class="num mute">${Math.round(n/total*100)}%</td></tr>`).join('')+'</tbody></table>';
+}
+function delta(cur,prev){
+  if(!prev)return cur?'<span class="mute">new this period</span>':'<span class="mute">no change</span>';
+  const p=Math.round((cur-prev)/prev*100);
+  return p===0?'<span class="mute">same as previous</span>':`<span class="${p>0?'up':'down'}">${p>0?'▲':'▼'} ${Math.abs(p)}%</span> <span class="mute">vs previous ${days}d</span>`;
+}
+
+function hint(){const l=(data?.links||[]).find(x=>x.slug===$('link').value);const h=$('hint');
+  if(l){h.innerHTML='<span>Showing metrics for <b></b> only. Choose <strong>All links</strong> in the menu above to see everything combined.</span>';h.querySelector('b').textContent=l.label||l.slug;}
+  else h.innerHTML='<span><b>Tip:</b> you are seeing all links combined. Choose a link from the <strong>All links</strong> menu above to see the QR scans and Google Analytics for that specific page.</span>';}
+function render(){
+  const links=data.links||[];
+  const cur=$('link').value;
+  $('link').innerHTML='<option value="">All links</option>'+links.map(l=>`<option value="${esc(l.slug)}">${esc(l.label||l.slug)}</option>`).join('');
+  $('link').value=links.some(l=>l.slug===cur)?cur:'';sel=$('link').value;
+
+  const cut=Date.now()-days*864e5;
+  const all=(data.scans||[]).filter(s=>!sel||s.slug===sel);
+  const now=all.filter(s=>new Date(s.scanned_at)>=cut), prev=all.filter(s=>new Date(s.scanned_at)<cut);
+  const uniq=l=>new Set(l.map(s=>s.v||Math.random())).size;
+  const mob=now.filter(s=>s.device==='Mobile'||s.device==='Tablet').length;
+  const topLoc=tally(now,s=>s.city?s.city+', '+s.country:s.country)[0];
+  const name=sel?(links.find(l=>l.slug===sel)?.label||sel):'All QR links';
+  heads.scans=`${name}: ${now.length} scan${now.length===1?'':'s'} in ${days===730?'2 years':days===365?'1 year':days===180?'6 months':days+' days'}`;
+
+  $('kpis').innerHTML=[
+    ['Scans',now.length,delta(now.length,prev.length)],
+    ['People',uniq(now),'<span class="mute">unique phones per day</span>'],
+    ['On a phone',now.length?Math.round(mob/now.length*100)+'%':'–','<span class="mute">mobile or tablet</span>'],
+    ['Top location',topLoc?esc(topLoc[0]):'–',topLoc?`<span class="mute">${topLoc[1]} scan${topLoc[1]===1?'':'s'}</span>`:'<span class="mute">waiting for scans</span>']
+  ].map(([t,v,s],i)=>`<div class="panel kpi"><span class="mute">${t}</span><b style="${i===3?'font-size:clamp(18px,2.4vw,24px);padding:8px 0 6px':''}">${typeof v==='number'?v:v}</b><span>${s}</span></div>`).join('');
+
+  const series=[];for(let i=days-1;i>=0;i--){const d=new Date(Date.now()-i*864e5);series.push({k:dayKey(d),d,n:0});}
+  const idx=new Map(series.map((x,i)=>[x.k,i]));for(const s of now){const i=idx.get(dayKey(s.scanned_at));if(i!==undefined)series[i].n++;}
+  chartData=series;gaRender();setHead();hint();draw();
+
+  $('t-device').innerHTML=table(tally(now,s=>s.device),now.length);
+  $('t-os').innerHTML=table(tally(now,s=>(s.os||'Other')+' · '+(s.browser||'Other')),now.length);
+  $('t-loc').innerHTML=table(tally(now,s=>s.city?s.city+', '+s.country:s.country),now.length);
+
+  const nowAll=(data.scans||[]).filter(s=>new Date(s.scanned_at)>=cut);
+  $('links').tBodies[0].innerHTML=links.length?links.map(l=>{
+    const ls=nowAll.filter(s=>s.slug===l.slug), last=(data.scans||[]).find(s=>s.slug===l.slug);
+    let qrSvg='';try{const q=qrcode(0,'H');q.addData(BASE+l.slug);q.make();qrSvg=q.createSvgTag({cellSize:4,margin:2,scalable:true});}catch(_){}
+    return `<tr><td><b>${esc(l.label||l.slug)}</b><div class="small mute">${esc(l.client||'')}</div><code>${esc(BASE+l.slug)}</code><div><button class="copy" data-copy="${esc(BASE+l.slug)}">Copy QR link</button> <button class="copy" data-png="${esc(l.slug)}">Download PNG</button></div><div class="small mute" style="margin-top:6px">Goes to: <code>${esc(l.destination)}</code></div></td>
+      <td class="num">${ls.length}</td><td class="num">${uniq(ls)}</td><td>${last?esc(new Date(last.scanned_at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})):'<span class="mute">never</span>'}</td><td><div class="qr" aria-label="QR code for ${esc(l.slug)}">${qrSvg}</div></td></tr>`;
+  }).join(''):'<tr><td colspan="5" class="mute">No links yet. Add one below.</td></tr>';
+
+  $('recent').tBodies[0].innerHTML=now.length?now.slice(0,25).map(s=>`<tr><td class="num" style="text-align:left">${esc(new Date(s.scanned_at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</td><td>${esc(s.slug)}</td><td>${esc(s.device||'')}</td><td>${esc((s.os||'')+' · '+(s.browser||''))}</td><td>${esc(s.city?s.city+', '+s.country:(s.country||'Unknown'))}</td></tr>`).join(''):'<tr><td colspan="5" class="mute">No scans in this period yet. Scan your QR code to test it.</td></tr>';
+}
+
+const pathOf=u=>{try{return new URL(u).pathname.replace(/\/$/,'')}catch(_){return null}};
+let gaChart=[];
+function gaRender(){
+  const links=data.links||[], st=data.ga_status||{};
+  const paths=new Set((sel?links.filter(l=>l.slug===sel):links).map(l=>pathOf(l.destination)));
+  const inP=r=>paths.has(String(r.path).replace(/\/$/,''));
+  const cutDay=new Date(Date.now()-(days-1)*864e5).toLocaleDateString('en-CA');
+  const rows=(data.ga||[]).filter(r=>inP(r)&&String(r.day)>=cutDay);
+  const evs=(data.ga_events||[]).filter(r=>inP(r)&&String(r.day)>=cutDay);
+  const fmtT=t=>new Date(t).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
+  const fmtD=d=>new Date(d+'T12:00:00').toLocaleDateString([],{dateStyle:'medium'});
+  $('ga-status').innerHTML=st.error?'<span style="color:var(--brick)">'+esc(st.error)+'</span>':st.last_sync?'Google Analytics · last synced '+esc(fmtT(st.last_sync))+' · syncs hourly. GA can take up to a day to finish counting.':'Google Analytics is not connected yet.';
+  const sum=(l,k)=>l.reduce((a,r)=>a+Number(r[k]||0),0);
+  const qr=rows.filter(r=>/^qr\b/i.test(r.source_medium));
+  const sess=sum(rows,'sessions'),ppl=sum(rows,'users'),eng=sum(rows,'engaged_sessions'),ke=sum(rows,'key_events'),qrS=sum(qr,'sessions'),qrK=sum(qr,'key_events');
+  const name=sel?(links.find(l=>l.slug===sel)?.label||sel):'Landing page';
+  heads.ga=`${name}: ${Math.round(sess)} visit${sess===1?'':'s'} in ${days===730?'2 years':days===365?'1 year':days===180?'6 months':days+' days'}`;
+  const has=rows.length||evs.length;
+  $('ga-body').hidden=!has;$('ga-empty').hidden=!!has||!st.last_sync;
+  if(!has)return;
+  const lastEntry=((st.entry_days||[]).find(inP)||{}).day;
+  const daysSince=lastEntry?Math.floor((Date.now()-new Date(lastEntry+'T12:00:00'))/864e5):null;
+  $('ga-warn').innerHTML=(sess>0&&ke===0)?`<div class="panel warn"><b>No entries recorded in this period.</b> <span class="mute">${lastEntry?'GA last recorded an entry on '+esc(fmtD(lastEntry))+'.':'GA has never recorded an entry.'}</span></div>`:'';
+  const k=v=>Math.round(v).toLocaleString();
+  $('ga-kpis').innerHTML=[
+    ['Visits',k(sess),k(ppl)+' people'],
+    ['From QR',k(qrS),sess?Math.round(qrS/sess*100)+'% of visits':'–'],
+    ['Engaged',sess?Math.round(eng/sess*100)+'%':'–','stayed 10s+ or clicked'],
+    ['Entries',k(ke),lastEntry?'last on '+fmtD(lastEntry):'none recorded yet']
+  ].map(([t,v,s])=>`<div class="panel kpi"><span class="mute">${t}</span><b>${esc(v)}</b><span class="mute">${esc(s)}</span></div>`).join('');
+  const ser=[];for(let i=days-1;i>=0;i--){const d=new Date(Date.now()-i*864e5);ser.push({k:d.toLocaleDateString('en-CA'),d,n:0});}
+  const ix=new Map(ser.map((x,i)=>[x.k,i]));for(const r of rows){const i=ix.get(String(r.day));if(i!==undefined)ser[i].n+=Number(r.sessions);}
+  gaChart=ser;
+  const scans=(data.scans||[]).filter(s=>(!sel||s.slug===sel)&&new Date(s.scanned_at)>=Date.now()-days*864e5).length;
+  const top=Math.max(scans,qrS,qrK,1);
+  $('ga-funnel').innerHTML=[['QR scans',scans],['Visits from QR',qrS],['Entries from QR',qrK]].map(([t,n])=>`<div class="row"><span class="small">${t}</span><div class="track"><i style="width:${Math.max(n?2:0,n/top*100).toFixed(1)}%"></i></div><span class="num"><b>${k(n)}</b></span></div>`).join('');
+  const src=new Map();for(const r of rows){const x=src.get(r.source_medium)||{s:0,u:0,k:0};x.s+=+r.sessions;x.u+=+r.users;x.k+=+r.key_events;src.set(r.source_medium,x);}
+  $('ga-src').tBodies[0].innerHTML=[...src].sort((a,b)=>b[1].s-a[1].s).slice(0,10).map(([n,x])=>`<tr><td>${esc(n)}</td><td class="num">${k(x.s)}</td><td class="num">${k(x.u)}</td><td class="num">${k(x.k)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">No visits yet.</td></tr>';
+  const em=new Map();for(const r of evs)em.set(r.event_name,(em.get(r.event_name)||0)+Number(r.event_count));
+  $('ga-ev').tBodies[0].innerHTML=[...em].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([n,c])=>`<tr><td>${esc(n)}</td><td class="num">${k(c)}</td></tr>`).join('')||'<tr><td colspan="2" class="mute">No events yet.</td></tr>';
+}
+let chartData=[];const svg=$('chart');
+function draw(){bars(svg,chartData);bars($('ga-chart'),gaChart);}
+function bars(svg,raw){
+  let chartData=raw,unit='day',fmt={month:'short',day:'numeric'};
+  if(raw.length>400){unit='month';fmt={month:'short',year:'numeric'};const m=new Map();for(const x of raw){const k=x.k.slice(0,7);const g=m.get(k)||{k,d:new Date(k+'-15T12:00:00'),n:0};g.n+=x.n;m.set(k,g);}chartData=[...m.values()];}
+  else if(raw.length>120){unit='week';chartData=[];for(let e=raw.length;e>0;e-=7){const ch=raw.slice(Math.max(0,e-7),e),l=ch[ch.length-1];chartData.unshift({k:'Week ending '+l.k,d:l.d,n:ch.reduce((a,x)=>a+x.n,0)});}}
+  const hd=svg.closest('.panel')?.querySelector('h2');if(hd)hd.textContent=(svg.dataset.t||'')+' per '+unit+(unit==='week'?' (labelled by week ending)':'');
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!chartData.length)return;
+  const small=W<520,pl=small?28:36,pb=26,pt=12,max=Math.max(4,...chartData.map(x=>x.n));
+  const step=Math.ceil(max/4),top=step*4,bw=(W-pl-8)/chartData.length,h=H-pb-pt;
+  let o='';for(let i=0;i<=4;i++){const y=pt+h-(i*step/top)*h;o+=`<line x1="${pl}" x2="${W-4}" y1="${y}" y2="${y}" stroke="var(--rule)"/><text x="${pl-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mute)">${i*step}</text>`;}
+  const every=Math.ceil(chartData.length/(small?4:8));
+  chartData.forEach((x,i)=>{const bh=x.n/top*h,xx=pl+i*bw+Math.max(1,bw*.14);
+    o+=`<rect x="${xx}" y="${pt+h-bh}" width="${Math.max(1,bw*.72)}" height="${bh}" rx="2" fill="var(--brick)"><title>${x.k}: ${x.n}</title></rect>`;
+    const last=chartData.length-1;if((i%every===0&&last-i>=Math.ceil(every*.7))||i===last)o+=`<text x="${pl+i*bw+bw/2}" y="${H-6}" text-anchor="${i===chartData.length-1?'end':'middle'}" font-size="12" fill="var(--mute)">${x.d.toLocaleDateString([],fmt)}</text>`;});
+  svg.innerHTML=o;
+}
+const ro=new ResizeObserver(draw);ro.observe($('fig'));ro.observe($('ga-fig'));
+let view='scans';const heads={scans:'QR scans',ga:'Landing page'};
+function setHead(){$('headline').textContent=heads[view]||'';}
+function route(){view=location.hash==='#ga'?'ga':'scans';$('view-scans').hidden=view!=='scans';$('view-ga').hidden=view!=='ga';document.querySelectorAll('.tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.view===view?'page':'false'));setHead();requestAnimationFrame(draw);}
+window.addEventListener('hashchange',route);route();
+
+
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{days=+b.dataset.d;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));load();}));
+$('link').addEventListener('change',()=>{if(data)render();});
+$('refresh').addEventListener('click',load);
+
+function qrBlob(slug){return new Promise((res,rej)=>{try{
+  const q=qrcode(0,'H');q.addData(BASE+slug);q.make();
+  const n=q.getModuleCount(),m=4,sc=Math.floor(2400/(n+m*2)),W=sc*(n+m*2);
+  const c=document.createElement('canvas');c.width=c.height=W;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,W);x.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+m)*sc,(r+m)*sc,sc,sc);
+  c.toBlob(b=>b?res(b):rej(new Error('Could not make image')),'image/png');
+}catch(e){rej(e)}});}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-png]');if(!b)return;const t=b.textContent;
+  try{const blob=await qrBlob(b.dataset.png);const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=b.dataset.png+'-qr-code.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);b.textContent='Downloaded';}
+  catch(_){b.textContent='Could not save';}setTimeout(()=>b.textContent=t,2200);});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied';}catch(_){b.textContent='Select the link above to copy';}setTimeout(()=>b.textContent='Copy QR link',1800);});
+
+$('add').addEventListener('submit',async e=>{
+  e.preventDefault();const m=$('f-msg');
+  const slug=$('f-slug').value.trim().toLowerCase(),dest=$('f-dest').value.trim();
+  if(!/^[a-z0-9-]{2,60}$/.test(slug)){m.textContent='Short name: lowercase letters, numbers and dashes only.';return;}
+  if(!/^https:\/\//.test(dest)){m.textContent='Destination must start with https://';return;}
+  m.textContent='Saving…';
+  try{await api('POST',{slug,destination:dest,label:$('f-label').value.trim(),client:$('f-client').value.trim()});
+    m.textContent='Link created. Its QR code is in the table above.';e.target.reset();load();
+  }catch(err){if(err.message!=='auth')m.textContent=err.message;}
+});
+
+$('l-form').addEventListener('submit',e=>{e.preventDefault();const k=$('l-key').value.trim();if(!k)return;setKey(k);load();});
+$('ga-sync').addEventListener('click',async()=>{const b=$('ga-sync');b.disabled=true;b.textContent='Syncing…';try{const r=await fetch(SYNC,{method:'POST',headers:{'x-dashboard-key':getKey(),'content-type':'application/json'},body:'{}'});const j=await r.json().catch(()=>({}));b.textContent=r.ok?'Synced':'Sync failed';await load();}catch(_){b.textContent='Sync failed';}setTimeout(()=>{b.textContent='Sync GA now';b.disabled=false;},2500);});
+$('logout').addEventListener('click',()=>{setKey('');data=null;showLogin();});
+load();timer=setInterval(()=>{if(getKey()&&!document.hidden)load();},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&getKey())load();});
+}</script>
+</body></html>
